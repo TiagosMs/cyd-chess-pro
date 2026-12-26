@@ -5,7 +5,7 @@
 #define CYD_USB_VERSION  1
 #endif
 
-// ── Display (ILI9341 on HSPI) ─────────────────────────────────────────────
+// ── Display (ILI9341 / ST7789 on HSPI) ───────────────────────────────────
 #define TFT_MOSI   13
 #define TFT_MISO   12
 #define TFT_SCLK   14
@@ -25,87 +25,104 @@
 #define TOUCH_Y_MIN  200
 #define TOUCH_Y_MAX 3800
 
-// ── Screen ────────────────────────────────────────────────────────────────
+// ── CYD Onboard RGB LED (active-LOW) & Speaker/Buzzer (P3) ───────────────
+#define LED_R_PIN   4
+#define LED_G_PIN  16
+#define LED_B_PIN  17
+#define AUDIO_PIN  26
+
+// ── Screen (320x240 landscape) ───────────────────────────────────────────
 #define SCREEN_W   320
 #define SCREEN_H   240
 
-// ── Board: 29px squares → 232×232, centered ──────────────────────────────
-#define SQ_SIZE     29
-#define BOARD_W     (8 * SQ_SIZE)   // 232
-#define BOARD_H     (8 * SQ_SIZE)   // 232
-#define BOARD_X     ((SCREEN_W - BOARD_W) / 2 + 2)  // 46
-#define BOARD_Y     ((SCREEN_H - BOARD_H) / 2)  // 4
-#define BOARD_BORDER 3
+// ── Layout geometry (38 + 1 + 5 + 1 + 2 + 232 + 2 + 1 + 38 = 320px) ─────
+#define SQ_SIZE      29
+#define BOARD_W      (8 * SQ_SIZE)   // 232
+#define BOARD_H      (8 * SQ_SIZE)   // 232
+#define BOARD_X      47
+#define BOARD_Y      4
+#define BOARD_BORDER 2
 
-// Square center coordinates (screenRank = 7 - chessRank)
-#define SQ_CX(file)  (BOARD_X + (file) * SQ_SIZE + SQ_SIZE / 2)
+// Eval bar (5px vertical bar just left of board border)
+#define EVAL_X       39
+#define EVAL_Y       BOARD_Y
+#define EVAL_W       5
+#define EVAL_H       BOARD_H
+
+// Square center coordinates (sf = screen file 0..7, sr = screen rank 0..7 top-down)
+#define SQ_CX(sf)    (BOARD_X + (sf) * SQ_SIZE + SQ_SIZE / 2)
 #define SQ_CY(sr)    (BOARD_Y + (sr) * SQ_SIZE + SQ_SIZE / 2)
 
-// Pixel to board square
+// Pixel to screen square
 #define PX_TO_FILE(px)  (((px) - BOARD_X) / SQ_SIZE)
 #define PX_TO_RANK(py)  (((py) - BOARD_Y) / SQ_SIZE)
 
-// ── Left panel (captured pieces) ──────────────────────────────────────────
-#define LPANEL_X    0
-#define LPANEL_W    BOARD_X             // 72
-#define LPANEL_CX   (LPANEL_W / 2)      // 36
+// ── Left panel (clocks, captured pieces, material adv, last SAN) ─────────
+#define LPANEL_X     0
+#define LPANEL_W     38
+#define LPANEL_CX    19
 
-// ── Right panel (turn indicator, status) ─────────────────────────────────
-#define RPANEL_X    (BOARD_X + BOARD_W)  // 248
-#define RPANEL_W    (SCREEN_W - RPANEL_X) // 72
-#define RPANEL_CX   (RPANEL_X + RPANEL_W / 2) // 284
+// ── Right panel (icons, status, HINT, LVL, NEW, CFG, THEME) ─────────────
+#define RPANEL_X     282
+#define RPANEL_W     38
+#define RPANEL_CX    301
 
-// ── Power button (top-right) ──────────────────────────────────────────────
-#define PWR_BTN_X   306
-#define PWR_BTN_Y   10
-#define PWR_BTN_R   7
+// Right-panel top icons
+#define PWR_BTN_X    RPANEL_CX
+#define PWR_BTN_Y    14
+#define PWR_BTN_R    7
 
-// ── Undo button (under power button) ────────────────────────────────────────
-#define UNDO_BTN_X   306
-#define UNDO_BTN_Y   30
+#define UNDO_BTN_X   RPANEL_CX
+#define UNDO_BTN_Y   37
 #define UNDO_BTN_R   7
 
-// ── NEW GAME button (right panel, under turn indicator) ──────────────────
-#define BTN_W       36
-#define BTN_H       20
-#define BTN_RX      (BOARD_X + BOARD_W + BOARD_BORDER + 2)  // right panel start
-#define BTN_X       (BTN_RX + (SCREEN_W - BTN_RX - BTN_W)/2)
-#define BTN_Y       (BOARD_Y + BOARD_H/2 + 26)
+// Status area (double-buffered sprite: RPANEL_W x 30)
+#define STATUS_Y     50
+#define STATUS_H     30
 
-// Theme icon (bottom-right corner, like power button style)
-#define THEME_ICON_X  306
-#define THEME_ICON_Y  228
-#define THEME_ICON_R  7
+// Right-panel tactile buttons
+#define BTN_W        36
+#define BTN_H        21
+#define BTN_X        283
 
-// AI piece color icon (bottom-left corner)
-#define AICOLOR_ICON_X  14
-#define AICOLOR_ICON_Y  228
-#define AICOLOR_ICON_R  7
+#define HINT_BTN_Y   84
+#define LVL_BTN_Y    110
+#define NEW_BTN_Y    136
+#define CFG_BTN_Y    162
+#define THEME_BTN_Y  194
 
-// ── Colors (RGB565) ───────────────────────────────────────────────────────
-#define COL_BG          0x0000
+// Bottom-right theme pill/circle (short tap = next theme, long press = touch rot)
+#define THEME_ICON_X RPANEL_CX
+#define THEME_ICON_Y 224
+#define THEME_ICON_R 8
+
+// ── Fixed utility colors (RGB565) ────────────────────────────────────────
+#define COL_BLACK       0x0000
 #define COL_WHITE       0xFFFF
 #define COL_RED         0xF800
 #define COL_GREEN       0x07E0
+#define COL_EMERALD     0x26C9
 #define COL_GOLD        0xFDA0
 #define COL_LIGHT_GRAY  0xC618
 #define COL_MID_GRAY    0x8410
 #define COL_DIM_GRAY    0x4208
-#define COL_AMBER       0xFD40u
+#define COL_AMBER       0xFD20
+#define COL_CYAN        0x07FF
 
-// Board squares — very dark
-// COL_LIGHT_SQ is a runtime variable so screenshot capture can temporarily
-// brighten it — 0x1082 collapses to 0x00 in 8-bit RGB332 and vanishes.
-extern uint16_t g_lightSqColor;
-#define COL_LIGHT_SQ    g_lightSqColor
-#define COL_DARK_SQ     0x0000    // pure black
-#define COL_SELECTED    0xA124    // amber
-#define COL_LEGAL_MOVE  0x2C44
-#define COL_LAST_MOVE   0x7E8C
+// Dynamic theme color macros (defined in theme.h)
+#define COL_BG          (g_theme->bg)
+#define COL_PANEL       (g_theme->panelBg)
+#define COL_DARK_SQ     (g_theme->sqDark)
+#define COL_LIGHT_SQ    (g_theme->sqLight)
+#define COL_SELECTED    (g_theme->selCol)
+#define COL_LEGAL_MOVE  (g_theme->legalCol)
+#define COL_LAST_MOVE   (g_theme->lastCol)
+#define COL_CAPTURE     (g_theme->capCol)
+#define COL_CHECK_SQ    (g_theme->checkCol)
+#define COL_HINT        (g_theme->hintCol)
 
-// Pieces — themed outline on both, white fill = theme color
-#define COL_BPIECE_FILL 0x1082    // black pieces: near-black
-// White piece fill = g_themeColor (set at runtime)
-
-// ── Engine ────────────────────────────────────────────────────────────────
-#define AI_THINK_DELAY  200
+// ── Timings ──────────────────────────────────────────────────────────────
+#define AI_THINK_DELAY   140
+#define AUTODIM_MS       120000UL   // 2 minutes idle -> smooth dim
+#define BL_BRIGHT_FULL   255
+#define BL_BRIGHT_DIM    32

@@ -473,15 +473,121 @@ bool Board::isStalemate() const {
     return genMoves(&m, 1) == 0;
 }
 
-int Board::getResult() const {
+bool Board::isInsufficientMaterial() const {
+    int minors = 0;
+    int wBishops = 0, bBishops = 0;
+    int wBishopCol = -1, bBishopCol = -1;
+
+    for (int sq = 0; sq < 64; sq++) {
+        int8_t p = state.squares[sq];
+        if (p == 0) continue;
+        int8_t pt = pieceType(p);
+        if (pt == KING) continue;
+        if (pt == PAWN || pt == ROOK || pt == QUEEN) return false;
+        minors++;
+        if (pt == BISHOP) {
+            int col = (SQ_FILE(sq) + SQ_RANK(sq)) & 1;
+            if (p > 0) { wBishops++; wBishopCol = col; }
+            else       { bBishops++; bBishopCol = col; }
+        }
+    }
+    if (minors <= 1) return true; // K vs K, K+B vs K, K+N vs K
+    if (minors == 2 && wBishops == 1 && bBishops == 1 && wBishopCol == bBishopCol) {
+        return true; // K+B vs K+B on same color squares
+    }
+    return false;
+}
+
+uint32_t Board::positionHash() const {
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < 64; i++) {
+        h ^= (uint8_t)state.squares[i];
+        h *= 16777619u;
+    }
+    h ^= (uint8_t)(state.sideToMove + 2);
+    h *= 16777619u;
+    h ^= state.castling;
+    h *= 16777619u;
+    h ^= (uint8_t)(state.epSquare + 2);
+    h *= 16777619u;
+    return h;
+}
+
+int Board::getResult(int *reasonOut) const {
     if (isCheckmate()) {
+        if (reasonOut) *reasonOut = END_CHECKMATE;
         return (state.sideToMove > 0) ? RESULT_BLACK_WIN : RESULT_WHITE_WIN;
     }
-    if (isStalemate()) return RESULT_DRAW;
-    // 50-move rule
-    if (state.halfMoveClock >= 100) return RESULT_DRAW;
-    // TODO: insufficient material, threefold repetition
+    if (isStalemate()) {
+        if (reasonOut) *reasonOut = END_STALEMATE;
+        return RESULT_DRAW;
+    }
+    if (isInsufficientMaterial()) {
+        if (reasonOut) *reasonOut = END_INSUFFICIENT;
+        return RESULT_DRAW;
+    }
+    if (state.halfMoveClock >= 100) {
+        if (reasonOut) *reasonOut = END_50MOVE;
+        return RESULT_DRAW;
+    }
+    if (reasonOut) *reasonOut = END_NONE;
     return RESULT_NONE;
+}
+
+void Board::formatSAN(const Board &before, const Move &m, const Board &after, char *out, int maxLen) {
+    if (maxLen < 2) return;
+    int pos = 0;
+    auto push = [&](char c) { if (pos < maxLen - 1) out[pos++] = c; };
+
+    int8_t p = before.state.squares[m.from];
+    int8_t pt = pieceType(p);
+    int ff = SQ_FILE(m.from), fr = SQ_RANK(m.from);
+    int tf = SQ_FILE(m.to),   tr = SQ_RANK(m.to);
+    bool isCap = (m.captured != 0) || (before.state.squares[m.to] != 0) ||
+                 (pt == PAWN && m.to == before.state.epSquare);
+
+    if (pt == KING && (tf - ff == 2)) {
+        push('O'); push('-'); push('O');
+    } else if (pt == KING && (ff - tf == 2)) {
+        push('O'); push('-'); push('O'); push('-'); push('O');
+    } else {
+        if (pt != PAWN) {
+            const char *syms = " PCBTDR";
+            push(syms[pt]);
+            // Disambiguate if another same piece can reach m.to
+            Move all[256];
+            int n = before.genMoves(all, 256);
+            bool needFile = false, needRank = false, anyOther = false;
+            for (int i = 0; i < n; i++) {
+                if (all[i].to == m.to && all[i].from != m.from &&
+                    before.state.squares[all[i].from] == p) {
+                    anyOther = true;
+                    if (SQ_FILE(all[i].from) == ff) needRank = true;
+                    else needFile = true;
+                }
+            }
+            if (anyOther) {
+                if (needFile || !needRank) push((char)('a' + ff));
+                if (needRank) push((char)('1' + fr));
+            }
+        } else if (isCap) {
+            push((char)('a' + ff));
+        }
+
+        if (isCap) push('x');
+        push((char)('a' + tf));
+        push((char)('1' + tr));
+
+        if (m.promo != 0) {
+            const char *syms = " PCBTDR";
+            push('=');
+            push(syms[m.promo]);
+        }
+    }
+
+    if (after.isCheckmate()) push('#');
+    else if (after.inCheck()) push('+');
+    out[pos] = '\0';
 }
 
 // ── Display character ────────────────────────────────────────────────────

@@ -45,11 +45,19 @@ struct BoardState {
     uint8_t fullMoveNumber;
 };
 
-// ── Game result constants ────────────────────────────────────────────────
+// ── Game result & end reason constants ───────────────────────────────────
 #define RESULT_NONE       0
 #define RESULT_WHITE_WIN  1
 #define RESULT_BLACK_WIN  2
 #define RESULT_DRAW       3
+
+#define END_NONE          0
+#define END_CHECKMATE     1
+#define END_STALEMATE     2
+#define END_50MOVE        3
+#define END_INSUFFICIENT  4
+#define END_REPETITION    5
+#define END_TIMEOUT       6
 
 // ── Board class ──────────────────────────────────────────────────────────
 class Board {
@@ -88,12 +96,15 @@ public:
     bool isLegalMove(const Move &m) const;
 
     // Game state
-    int  getResult() const;          // returns RESULT_* constant
-    bool isCheckmate() const;
-    bool isStalemate() const;
+    int      getResult(int *reasonOut = nullptr) const;
+    bool     isCheckmate() const;
+    bool     isStalemate() const;
+    bool     isInsufficientMaterial() const;
+    uint32_t positionHash() const;
 
     // Display helpers
     static char pieceChar(int8_t p); // returns 'P','N','B','R','Q','K' or lowercase for black
+    static void formatSAN(const Board &before, const Move &m, const Board &after, char *out, int maxLen);
 
 private:
     bool isAttackedBySliding(int sq, int8_t bySide) const;
